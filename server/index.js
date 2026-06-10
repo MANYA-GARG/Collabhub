@@ -44,11 +44,20 @@ app.get('/', (req, res) => {
 
 io.on('connection', (socket) => {
   console.log(`User connected: ${socket.id}`);
+
+  socket.on('join-board', ({ projectId }) => {
+    socket.join(`board:${projectId}`);
+    console.log(`User joined board: ${projectId}`);
+  });
+
+  socket.on('leave-board', ({ projectId }) => {
+    socket.leave(`board:${projectId}`);
+  });
+
   socket.on('disconnect', () => {
     console.log(`User disconnected: ${socket.id}`);
   });
 });
-
 mongoose.connect(process.env.MONGO_URI)
   .then(() => {
     console.log('MongoDB connected');

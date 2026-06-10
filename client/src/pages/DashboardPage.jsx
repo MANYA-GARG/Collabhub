@@ -22,17 +22,19 @@ export default function DashboardPage() {
     fetchWorkspaces();
   }, []);
 
-  useEffect(() => {
-    if (workspaces.length > 0 && !selectedWorkspace) {
-      setSelectedWorkspace(workspaces[0]);
-      fetchProjects(workspaces[0]._id);
-    }
-  }, [workspaces]);
+ useEffect(() => {
+  if (workspaces.length > 0 && !selectedWorkspace) {
+    setSelectedWorkspace(workspaces[0]);
+    fetchProjects(workspaces[0]._id);
+    localStorage.setItem('lastWorkspaceId', workspaces[0]._id);
+  }
+}, [workspaces]);
 
   const handleWorkspaceClick = (workspace) => {
-    setSelectedWorkspace(workspace);
-    fetchProjects(workspace._id);
-  };
+  setSelectedWorkspace(workspace);
+  fetchProjects(workspace._id);
+  localStorage.setItem('lastWorkspaceId', workspace._id);
+};
 
   const handleProjectClick = (project) => {
     navigate(`/board/${project._id}`);

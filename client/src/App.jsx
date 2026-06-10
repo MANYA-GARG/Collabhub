@@ -5,6 +5,7 @@ import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import DashboardPage from './pages/DashboardPage';
 import useAuthStore from './store/authStore';
+import BoardPage from './pages/BoardPage';
 
 function ProtectedRoute({ children }) {
   const { isAuthenticated } = useAuthStore();
@@ -39,6 +40,11 @@ function App() {
           </ProtectedRoute>
         } />
         <Route path="/" element={<Navigate to="/dashboard" />} />
+        <Route path="/board/:projectId" element={
+  <ProtectedRoute>
+    <BoardPage />
+  </ProtectedRoute>
+} />
       </Routes>
     </BrowserRouter>
   );
