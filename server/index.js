@@ -10,6 +10,8 @@ import { createServer } from 'http';
 import { Server } from 'socket.io';
 import authRoutes from './routes/auth.js';
 import workspaceRoutes from './routes/workspace.js';
+import projectRoutes from './routes/project.js';
+import taskRoutes from './routes/task.js';
 
 console.log('MONGO_URI:', process.env.MONGO_URI);
 
@@ -33,6 +35,8 @@ app.use(cookieParser());
 
 app.use('/api/auth', authRoutes);
 app.use('/api/workspaces', workspaceRoutes);
+app.use('/api/workspaces/:workspaceId/projects', projectRoutes);
+app.use('/api/projects/:projectId/tasks', taskRoutes);
 
 app.get('/', (req, res) => {
   res.json({ message: 'CollabHub API is running!' });

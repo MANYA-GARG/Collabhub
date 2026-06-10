@@ -1,0 +1,206 @@
+import Task from '../models/Task.js';
+import Project from '../models/Project.js';
+import { io } from '../index.js';
+
+// CREATE TASK
+export const createTask = async (req, res) => {
+  try {
+    const { title, description, columnId, priority, dueDate, assignees } = req.body;
+    const { projectId } = req.params;
+
+    const project = await Project.findById(projectId);
+    if (!project) {
+      return res.status(404).json({ message: 'Project not found' });
+    }
+
+    // Get highest order in column
+    const lastTask = await Task.findOne({ project: projectId, columnId })
+      .sort({ order: -1 });
+    const order = lastTask ? lastTask.order + 1 : 0;
+
+    const task = await Task.create({
+      title,
+      description,
+      project: projectId,
+      columnId,
+      priority: priority || 'medium',
+      dueDate,
+      assignees: assignees || [],
+      order,
+      createdBy: req.user._id
+    });
+
+    await task.populate('assignees', 'name email avatar');
+    await task.populate('createdBy', 'name email avatar');
+
+    // Emit to all users on this board
+    io.to(`board:${projectId}`).emit('task-created', { task });
+
+    res.status(201).json({ task });
+  } catch (error) {
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+};
+
+// GET ALL TASKS FOR A PROJECT
+export const getTasks = async (req, res) => {
+  try {
+    const tasks = await Task.find({ project: req.params.projectId })
+      .populate('assignees', 'name email avatar')
+      .populate('createdBy', 'name email avatar')
+      .populate('comments.user', 'name email avatar')
+      .sort({ order: 1 });
+
+    res.json({ tasks });
+  } catch (error) {
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+};
+
+// GET SINGLE TASK
+export const getTask = async (req, res) => {
+  try {
+    const task = await Task.findById(req.params.taskId)
+      .populate('assignees', 'name email avatar')
+      .populate('createdBy', 'name email avatar')
+      .populate('comments.user', 'name email avatar');
+
+    if (!task) {
+      return res.status(404).json({ message: 'Task not found' });
+    }
+
+    res.json({ task });
+  } catch (error) {
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+};
+
+// UPDATE TASK
+export const updateTask = async (req, res) => {
+  try {
+    const { version, ...updates } = req.body;
+
+    // Concurrency check using version field
+    const task = await Task.findOneAndUpdate(
+      { _id: req.params.taskId, version: version },
+      { ...updates, $inc: { version: 1 } },
+      { new: true }
+    ).populate('assignees', 'name email avatar');
+
+    if (!task) {
+      return res.status(409).json({
+        message: 'Conflict: Task was updated by someone else. Please refresh.'
+      });
+    }
+
+    // Emit to board
+    io.to(`board:${task.project}`).emit('task-updated', { task });
+
+    res.json({ task });
+  } catch (error) {
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+};
+
+// MOVE TASK (drag and drop)
+export const moveTask = async (req, res) => {
+  try {
+    const { columnId, order } = req.body;
+
+    const task = await Task.findByIdAndUpdate(
+      req.params.taskId,
+      { columnId, order },
+      { new: true }
+    );
+
+    if (!task) {
+      return res.status(404).json({ message: 'Task not found' });
+    }
+
+    // Emit real-time event to all board members
+    io.to(`board:${task.project}`).emit('task-moved', {
+      taskId: task._id,
+      columnId,
+      order
+    });
+
+    res.json({ task });
+  } catch (error) {
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+};
+
+// DELETE TASK
+export const deleteTask = async (req, res) => {
+  try {
+    const task = await Task.findByIdAndDelete(req.params.taskId);
+
+    if (!task) {
+      return res.status(404).json({ message: 'Task not found' });
+    }
+
+    io.to(`board:${task.project}`).emit('task-deleted', { taskId: task._id });
+
+    res.json({ message: 'Task deleted successfully' });
+  } catch (error) {
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+};
+
+// ADD COMMENT
+export const addComment = async (req, res) => {
+  try {
+    const { text } = req.body;
+
+    const task = await Task.findByIdAndUpdate(
+      req.params.taskId,
+      {
+        $push: {
+          comments: {
+            user: req.user._id,
+            text,
+            createdAt: new Date()
+          }
+        }
+      },
+      { new: true }
+    ).populate('comments.user', 'name email avatar');
+
+    if (!task) {
+      return res.status(404).json({ message: 'Task not found' });
+    }
+
+    const newComment = task.comments[task.comments.length - 1];
+
+    io.to(`board:${task.project}`).emit('comment-added', {
+      taskId: task._id,
+      comment: newComment
+    });
+
+    res.json({ comment: newComment });
+  } catch (error) {
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+};
+
+// TOGGLE CHECKLIST ITEM
+export const toggleChecklist = async (req, res) => {
+  try {
+    const task = await Task.findById(req.params.taskId);
+    if (!task) {
+      return res.status(404).json({ message: 'Task not found' });
+    }
+
+    const item = task.checklist.id(req.params.itemId);
+    if (!item) {
+      return res.status(404).json({ message: 'Checklist item not found' });
+    }
+
+    item.completed = !item.completed;
+    await task.save();
+
+    res.json({ task });
+  } catch (error) {
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+};
