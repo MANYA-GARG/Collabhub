@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { DragDropContext } from '@hello-pangea/dnd';
-import { ArrowLeft, Plus } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import Navbar from '../components/common/Navbar';
 import KanbanColumn from '../components/board/KanbanColumn';
 import CreateTaskModal from '../components/board/CreateTaskModal';
+import TaskDetailModal from '../components/board/TaskDetailModal';
 import useBoardStore from '../store/boardStore';
 import useSocket from '../hooks/useSocket';
 import api from '../utils/axios';
@@ -16,10 +17,10 @@ export default function BoardPage() {
   const [showCreateTask, setShowCreateTask] = useState(false);
   const [selectedColumnId, setSelectedColumnId] = useState(null);
   const [project, setProject] = useState(null);
+  const [selectedTask, setSelectedTask] = useState(null);
 
   const { tasks, isLoading, fetchTasks, moveTask, deleteTask } = useBoardStore();
 
-  // Connect socket for real-time
   useSocket(projectId);
 
   useEffect(() => {
@@ -28,7 +29,6 @@ export default function BoardPage() {
 
   const loadBoard = async () => {
     try {
-      // Get workspaceId from localStorage
       const workspaceId = localStorage.getItem('lastWorkspaceId');
       const res = await api.get(`/workspaces/${workspaceId}/projects/${projectId}`);
       setProject(res.data.project);
@@ -41,16 +41,11 @@ export default function BoardPage() {
 
   const handleDragEnd = async (result) => {
     const { destination, source, draggableId } = result;
-
-    // Dropped outside
     if (!destination) return;
-
-    // Same position
     if (
       destination.droppableId === source.droppableId &&
       destination.index === source.index
     ) return;
-
     await moveTask(draggableId, destination.droppableId, destination.index, projectId);
   };
 
@@ -116,7 +111,7 @@ export default function BoardPage() {
                   tasks={tasks[column._id.toString()] || []}
                   onAddTask={handleAddTask}
                   onDeleteTask={handleDeleteTask}
-                  onTaskClick={(task) => console.log('Task clicked:', task)}
+                  onTaskClick={(task) => setSelectedTask(task)}
                 />
               ))}
             </div>
@@ -133,6 +128,16 @@ export default function BoardPage() {
             setShowCreateTask(false);
             setSelectedColumnId(null);
           }}
+        />
+      )}
+
+      {/* Task detail modal */}
+      {selectedTask && (
+        <TaskDetailModal
+          task={selectedTask}
+          projectId={projectId}
+          onClose={() => setSelectedTask(null)}
+          onUpdate={(updatedTask) => setSelectedTask(updatedTask)}
         />
       )}
     </div>
