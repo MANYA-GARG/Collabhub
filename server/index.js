@@ -47,24 +47,45 @@ app.get('/', (req, res) => {
   res.json({ message: 'CollabHub API is running!' });
 });
 
+const boardPresence = new Map();
+
 io.on('connection', (socket) => {
   console.log(`User connected: ${socket.id}`);
 
-  // Join personal room for notifications
   socket.on('join-user-room', ({ userId }) => {
     socket.join(`user:${userId}`);
   });
 
-  socket.on('join-board', ({ projectId }) => {
+  socket.on('join-board', ({ projectId, user }) => {
     socket.join(`board:${projectId}`);
-    console.log(`User joined board: ${projectId}`);
+    socket.currentBoard = projectId;
+    socket.currentUser = user;
+
+    if (!boardPresence.has(projectId)) {
+      boardPresence.set(projectId, new Map());
+    }
+    boardPresence.get(projectId).set(socket.id, user);
+
+    // Broadcast updated presence to everyone on board
+    const activeUsers = [...boardPresence.get(projectId).values()];
+    io.to(`board:${projectId}`).emit('presence-update', { activeUsers });
   });
 
   socket.on('leave-board', ({ projectId }) => {
     socket.leave(`board:${projectId}`);
+    if (boardPresence.has(projectId)) {
+      boardPresence.get(projectId).delete(socket.id);
+      const activeUsers = [...boardPresence.get(projectId).values()];
+      io.to(`board:${projectId}`).emit('presence-update', { activeUsers });
+    }
   });
 
   socket.on('disconnect', () => {
+    if (socket.currentBoard && boardPresence.has(socket.currentBoard)) {
+      boardPresence.get(socket.currentBoard).delete(socket.id);
+      const activeUsers = [...boardPresence.get(socket.currentBoard).values()];
+      io.to(`board:${socket.currentBoard}`).emit('presence-update', { activeUsers });
+    }
     console.log(`User disconnected: ${socket.id}`);
   });
 });

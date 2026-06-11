@@ -1,29 +1,35 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
 import useBoardStore from '../store/boardStore';
 import useNotificationStore from '../store/notificationStore';
 import useAuthStore from '../store/authStore';
 
-const SOCKET_URL = 'http://localhost:5000';
+const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000';
 
 export default function useSocket(projectId) {
   const socketRef = useRef(null);
+  const [activeUsers, setActiveUsers] = useState([]);
   const { addTaskFromSocket, moveTaskFromSocket, deleteTaskFromSocket } = useBoardStore();
   const { addNotification } = useNotificationStore();
   const { user } = useAuthStore();
 
   useEffect(() => {
-    if (!projectId) return;
+    if (!projectId || !user) return;
 
     socketRef.current = io(SOCKET_URL, { withCredentials: true });
 
-    // Join personal room for notifications
-    if (user?._id) {
-      socketRef.current.emit('join-user-room', { userId: user._id });
-    }
+    // Join personal room
+    socketRef.current.emit('join-user-room', { userId: user._id });
 
-    // Join board room
-    socketRef.current.emit('join-board', { projectId });
+    // Join board room WITH user info
+    socketRef.current.emit('join-board', {
+      projectId,
+      user: {
+        _id: user._id,
+        name: user.name,
+        avatar: user.avatar
+      }
+    });
 
     // Task events
     socketRef.current.on('task-created', ({ task }) => {
@@ -36,6 +42,11 @@ export default function useSocket(projectId) {
 
     socketRef.current.on('task-deleted', (data) => {
       deleteTaskFromSocket(data);
+    });
+
+    // Presence
+    socketRef.current.on('presence-update', ({ activeUsers }) => {
+      setActiveUsers(activeUsers);
     });
 
     // Activity feed
@@ -54,7 +65,7 @@ export default function useSocket(projectId) {
       socketRef.current.emit('leave-board', { projectId });
       socketRef.current.disconnect();
     };
-  }, [projectId]);
+  }, [projectId, user]);
 
-  return socketRef.current;
+  return { socket: socketRef.current, activeUsers };
 }
