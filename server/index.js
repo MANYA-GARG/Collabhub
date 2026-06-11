@@ -14,6 +14,13 @@ import projectRoutes from './routes/project.js';
 import taskRoutes from './routes/task.js';
 import notificationRoutes from './routes/notification.js';
 import activityRoutes from './routes/activity.js';
+import cron from 'node-cron';
+import Task from './models/Task.js';
+import User from './models/User.js';
+import { sendEmail, deadlineReminderEmail } from './utils/email.js';
+import NotificationModel from './models/Notification.js';
+import chatRoutes from './routes/chat.js';
+
 
 console.log('MONGO_URI:', process.env.MONGO_URI);
 
@@ -23,6 +30,7 @@ const httpServer = createServer(app);
 const allowedOrigins = [
   'http://localhost:5173',
   'http://localhost:5174',
+  'http://localhost:5175',
   process.env.CLIENT_URL
 ];
 
@@ -33,7 +41,6 @@ export const io = new Server(httpServer, {
   }
 });
 
-app.use(helmet());
 app.use(cors({
   origin: (origin, callback) => {
     if (!origin || allowedOrigins.includes(origin)) {
@@ -44,6 +51,13 @@ app.use(cors({
   },
   credentials: true
 }));
+
+// Helmet AFTER cors
+app.use(helmet({
+  crossOriginResourcePolicy: false,
+  crossOriginOpenerPolicy: false,
+}));
+
 app.use(express.json());
 app.use(cookieParser());
 
@@ -53,16 +67,70 @@ app.use('/api/workspaces/:workspaceId/projects', projectRoutes);
 app.use('/api/projects/:projectId/tasks', taskRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/projects/:projectId/activity', activityRoutes);
+app.use('/api/workspaces/:workspaceId/chat', chatRoutes);
+
 
 
 app.get('/', (req, res) => {
   res.json({ message: 'CollabHub API is running!' });
 });
 
+
+// Runs every day at 9 AM
+cron.schedule('0 9 * * *', async () => {
+  console.log('Running deadline reminder job...');
+  try {
+    const now = new Date();
+    const in24Hours = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+
+    const dueSoonTasks = await Task.find({
+      dueDate: { $gte: now, $lte: in24Hours },
+    }).populate('assignees', 'name email')
+      .populate('project', 'name');
+
+    for (const task of dueSoonTasks) {
+      for (const assignee of task.assignees) {
+        // In-app notification
+        const notif = await NotificationModel.create({
+          recipient: assignee._id,
+          type: 'deadline',
+          message: `⚠️ "${task.title}" is due in less than 24 hours!`,
+          task: task._id,
+          project: task.project?._id
+        });
+        io.to(`user:${assignee._id}`).emit('notification', notif);
+
+        // Email
+        await sendEmail({
+          to: assignee.email,
+          subject: `⚠️ Task due soon: ${task.title}`,
+          html: deadlineReminderEmail(
+            assignee.name,
+            task.title,
+            task.dueDate,
+            task.project?.name
+          )
+        });
+      }
+    }
+    console.log(`Deadline reminders sent for ${dueSoonTasks.length} tasks`);
+  } catch (error) {
+    console.error('Cron job error:', error);
+  }
+});
+
+
 const boardPresence = new Map();
 
 io.on('connection', (socket) => {
   console.log(`User connected: ${socket.id}`);
+socket.on('join-workspace', ({ workspaceId }) => {
+  socket.join(`workspace:${workspaceId}`);
+});
+
+socket.on('leave-workspace', ({ workspaceId }) => {
+  socket.leave(`workspace:${workspaceId}`);
+});
 
   socket.on('join-user-room', ({ userId }) => {
     socket.join(`user:${userId}`);

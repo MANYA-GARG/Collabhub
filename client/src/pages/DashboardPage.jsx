@@ -7,14 +7,17 @@ import CreateProjectModal from '../components/workspace/CreateProjectModal';
 import useWorkspaceStore from '../store/workspaceStore';
 import useProjectStore from '../store/projectStore';
 import useAuthStore from '../store/authStore';
-
-
+import JoinWorkspaceModal from '../components/workspace/JoinWorkspaceModal';
+import WorkspaceChat from '../components/workspace/WorkspaceChat';
+import { MessageCircle } from 'lucide-react';
 
 export default function DashboardPage() {
   const [showCreateWorkspace, setShowCreateWorkspace] = useState(false);
   const [showCreateProject, setShowCreateProject] = useState(false);
   const [selectedWorkspace, setSelectedWorkspace] = useState(null);
+const [showJoinWorkspace, setShowJoinWorkspace] = useState(false);
 
+const [showChat, setShowChat] = useState(false);
   const { workspaces, fetchWorkspaces, isLoading } = useWorkspaceStore();
   const { projects, fetchProjects } = useProjectStore();
   const { user } = useAuthStore();
@@ -51,18 +54,35 @@ export default function DashboardPage() {
         <aside className="w-64 h-[calc(100vh-64px)] bg-[#1e293b] border-r border-slate-700 fixed left-0 top-16 overflow-y-auto">
           <div className="p-4">
             {/* Workspaces header */}
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-slate-400 text-xs font-semibold uppercase tracking-wider">
-                Workspaces
-              </span>
-              <button
-                onClick={() => setShowCreateWorkspace(true)}
-                className="p-1 text-slate-400 hover:text-white hover:bg-slate-700 rounded transition"
-              >
-                <Plus size={16} />
-              </button>
-            </div>
+            {/* Workspaces header */}
+{/* Workspaces header */}
+<div className="mb-4">
+  <p className="text-slate-400 text-xs font-semibold uppercase tracking-wider mb-3 px-1">
+    Workspaces
+  </p>
 
+  {/* Two clear action buttons */}
+  <div className="flex gap-2 mb-3">
+    <button
+      onClick={() => setShowCreateWorkspace(true)}
+      className="flex-1 flex items-center justify-center gap-1.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium rounded-lg transition"
+    >
+      <Plus size={14} />
+      New
+    </button>
+    <button
+      onClick={() => setShowJoinWorkspace(true)}
+      className="flex-1 flex items-center justify-center gap-1.5 py-2 border border-slate-600 hover:border-indigo-500 text-slate-300 hover:text-white text-xs font-medium rounded-lg transition"
+    >
+      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>
+        <polyline points="10 17 15 12 10 7"/>
+        <line x1="15" y1="12" x2="3" y2="12"/>
+      </svg>
+      Join
+    </button>
+  </div>
+</div>
             {/* Workspace list */}
             {isLoading ? (
               <div className="text-slate-500 text-sm">Loading...</div>
@@ -141,6 +161,13 @@ export default function DashboardPage() {
     <Plus size={18} />
     New Project
   </button>
+  <button
+  onClick={() => setShowChat(!showChat)}
+  className="flex items-center gap-2 px-4 py-2 border border-slate-600 hover:border-indigo-500 text-slate-300 hover:text-white rounded-lg transition font-medium"
+>
+  <MessageCircle size={18} />
+  Team Chat
+</button>
 </div>
                 </div>
          
@@ -261,6 +288,17 @@ export default function DashboardPage() {
           onClose={() => setShowCreateProject(false)}
         />
       )}
+      {showJoinWorkspace && (
+  <JoinWorkspaceModal onClose={() => setShowJoinWorkspace(false)} />
+)}
+
+{showChat && selectedWorkspace && (
+  <WorkspaceChat
+    workspaceId={selectedWorkspace._id}
+    onClose={() => setShowChat(false)}
+  />
+)}
+
     </div>
   );
 }

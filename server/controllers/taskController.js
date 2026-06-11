@@ -5,6 +5,8 @@ import ActivityLog from '../models/ActivityLog.js';
 import Notification from '../models/Notification.js';
 // import Project from '../models/Project.js';
 import Workspace from '../models/Workspace.js';
+import { sendEmail, taskAssignedEmail } from '../utils/email.js';
+import User from '../models/User.js';
 
 // CREATE TASK
 export const createTask = async (req, res) => {
@@ -17,7 +19,6 @@ export const createTask = async (req, res) => {
       return res.status(404).json({ message: 'Project not found' });
     }
 
-    // Get highest order in column
     const lastTask = await Task.findOne({ project: projectId, columnId })
       .sort({ order: -1 });
     const order = lastTask ? lastTask.order + 1 : 0;
@@ -37,9 +38,34 @@ export const createTask = async (req, res) => {
     await task.populate('assignees', 'name email avatar');
     await task.populate('createdBy', 'name email avatar');
 
-    // Emit to all users on this board
-    io.to(`board:${projectId}`).emit('task-created', { task });
+    // Send notifications to assignees
+    if (assignees && assignees.length > 0) {
+      for (const assigneeId of assignees) {
+        if (assigneeId.toString() !== req.user._id.toString()) {
+          const assignee = await User.findById(assigneeId);
+          if (assignee) {
+            // In-app notification
+            const notif = await Notification.create({
+              recipient: assigneeId,
+              type: 'assigned',
+              message: `${req.user.name} assigned you "${title}"`,
+              task: task._id,
+              project: projectId
+            });
+            io.to(`user:${assigneeId}`).emit('notification', notif);
 
+            // Email notification
+            await sendEmail({
+              to: assignee.email,
+              subject: `You've been assigned: ${title}`,
+              html: taskAssignedEmail(assignee.name, title, project.name)
+            });
+          }
+        }
+      }
+    }
+
+    io.to(`board:${projectId}`).emit('task-created', { task });
     res.status(201).json({ task });
   } catch (error) {
     res.status(500).json({ message: 'Server error', error: error.message });
