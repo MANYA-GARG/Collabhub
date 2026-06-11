@@ -9,16 +9,19 @@ export default function LoginPage() {
   const { login, isLoading } = useAuthStore();
   const navigate = useNavigate();
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    const result = await login(email, password);
-    if (result.success) {
-      toast.success('Welcome back!');
-      navigate('/dashboard');
-    } else {
-      toast.error(result.message || 'Login failed');
-    }
-  };
+ const handleSubmit = async (e) => {
+  e.preventDefault();
+  const result = await login(email, password);
+  if (result.success) {
+    toast.success('Welcome back!');
+    // Check if there's a pending invite
+    const params = new URLSearchParams(window.location.search);
+    const redirect = params.get('redirect');
+    navigate(redirect || '/dashboard');
+  } else {
+    toast.error(result.message || 'Login failed');
+  }
+};
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-[#0f172a]">

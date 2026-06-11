@@ -153,3 +153,19 @@ export const removeMember = async (req, res) => {
     res.status(500).json({ message: 'Server error', error: error.message });
   }
 };
+// GET WORKSPACE INFO FROM INVITE TOKEN
+export const getInviteInfo = async (req, res) => {
+  try {
+    const workspace = await Workspace.findOne({
+      inviteToken: req.params.inviteToken
+    }).select('name members');
+
+    if (!workspace) {
+      return res.status(404).json({ message: 'Invalid invite link' });
+    }
+
+    res.json({ workspace });
+  } catch (error) {
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+};

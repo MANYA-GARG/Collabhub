@@ -6,7 +6,8 @@ import {
   generateInvite,
   joinWorkspace,
   updateMemberRole,
-  removeMember
+  removeMember,
+    getInviteInfo 
 } from '../controllers/workspaceController.js';
 import auth from '../middleware/auth.js';
 import requireRole from '../middleware/rbac.js';
@@ -23,5 +24,6 @@ router.post('/:workspaceId/invite', requireRole('owner', 'admin'), generateInvit
 router.post('/join/:inviteToken', joinWorkspace);
 router.patch('/:workspaceId/members/:userId/role', requireRole('owner', 'admin'), updateMemberRole);
 router.delete('/:workspaceId/members/:userId', requireRole('owner', 'admin'), removeMember);
+router.get('/invite-info/:inviteToken', auth, getInviteInfo);
 
 export default router;

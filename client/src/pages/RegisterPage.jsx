@@ -11,15 +11,17 @@ export default function RegisterPage() {
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
-    e.preventDefault();
-    const result = await register(name, email, password);
-    if (result.success) {
-      toast.success('Account created!');
-      navigate('/dashboard');
-    } else {
-      toast.error(result.message || 'Registration failed');
-    }
-  };
+  e.preventDefault();
+  const result = await register(name, email, password);
+  if (result.success) {
+    toast.success('Account created!');
+    const params = new URLSearchParams(window.location.search);
+    const redirect = params.get('redirect');
+    navigate(redirect || '/dashboard');
+  } else {
+    toast.error(result.message || 'Registration failed');
+  }
+};
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-[#0f172a]">
