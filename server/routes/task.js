@@ -7,7 +7,8 @@ import {
   moveTask,
   deleteTask,
   addComment,
-  toggleChecklist
+  toggleChecklist,
+  searchTasks
 } from '../controllers/taskController.js';
 import auth from '../middleware/auth.js';
 
@@ -18,6 +19,7 @@ router.use(auth);
 router.post('/', createTask);
 router.get('/', getTasks);
 router.get('/:taskId', getTask);
+router.get('/search', searchTasks);
 router.patch('/:taskId', updateTask);
 router.patch('/:taskId/move', moveTask);
 router.delete('/:taskId', deleteTask);

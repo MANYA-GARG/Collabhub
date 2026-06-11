@@ -6,6 +6,8 @@ import RegisterPage from './pages/RegisterPage';
 import DashboardPage from './pages/DashboardPage';
 import useAuthStore from './store/authStore';
 import BoardPage from './pages/BoardPage';
+import WorkspaceSettingsPage from './pages/WorkspaceSettingsPage';
+import JoinWorkspacePage from './pages/JoinWorkspacePage';
 
 function ProtectedRoute({ children }) {
   const { isAuthenticated } = useAuthStore();
@@ -43,6 +45,16 @@ function App() {
         <Route path="/board/:projectId" element={
   <ProtectedRoute>
     <BoardPage />
+  </ProtectedRoute>
+} />
+<Route path="/workspace/:workspaceId/settings" element={
+  <ProtectedRoute>
+    <WorkspaceSettingsPage />
+  </ProtectedRoute>
+} />
+<Route path="/invite/:inviteToken" element={
+  <ProtectedRoute>
+    <JoinWorkspacePage />
   </ProtectedRoute>
 } />
       </Routes>

@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Layout, Users, ChevronRight, Folder } from 'lucide-react';
+import { Plus, Layout, Users, ChevronRight, Folder,Settings } from 'lucide-react';
 import Navbar from '../components/common/Navbar';
 import CreateWorkspaceModal from '../components/workspace/CreateWorkspaceModal';
 import CreateProjectModal from '../components/workspace/CreateProjectModal';
 import useWorkspaceStore from '../store/workspaceStore';
 import useProjectStore from '../store/projectStore';
 import useAuthStore from '../store/authStore';
+
+
 
 export default function DashboardPage() {
   const [showCreateWorkspace, setShowCreateWorkspace] = useState(false);
@@ -124,14 +126,24 @@ export default function DashboardPage() {
                     </div>
                   </div>
 
-                  <button
-                    onClick={() => setShowCreateProject(true)}
-                    className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg transition font-medium"
-                  >
-                    <Plus size={18} />
-                    New Project
-                  </button>
+                 <div className="flex items-center gap-3">
+  <button
+    onClick={() => navigate(`/workspace/${selectedWorkspace._id}/settings`)}
+    className="flex items-center gap-2 px-4 py-2 border border-slate-600 hover:border-slate-500 text-slate-300 hover:text-white rounded-lg transition font-medium"
+  >
+    <Settings size={18} />
+    Members
+  </button>
+  <button
+    onClick={() => setShowCreateProject(true)}
+    className="flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg transition font-medium"
+  >
+    <Plus size={18} />
+    New Project
+  </button>
+</div>
                 </div>
+         
               </div>
 
               {/* Stats */}

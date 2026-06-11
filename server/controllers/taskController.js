@@ -1,6 +1,10 @@
 import Task from '../models/Task.js';
 import Project from '../models/Project.js';
 import { io } from '../index.js';
+import ActivityLog from '../models/ActivityLog.js';
+import Notification from '../models/Notification.js';
+// import Project from '../models/Project.js';
+import Workspace from '../models/Workspace.js';
 
 // CREATE TASK
 export const createTask = async (req, res) => {
@@ -117,7 +121,26 @@ export const moveTask = async (req, res) => {
       return res.status(404).json({ message: 'Task not found' });
     }
 
-    // Emit real-time event to all board members
+    // Get project and workspace for activity log
+    const project = await Project.findById(task.project);
+
+    // Log activity
+    if (project) {
+      const log = await ActivityLog.create({
+        workspace: project.workspace,
+        project: task.project,
+        actor: req.user._id,
+        action: `moved task "${task.title}" to a new column`,
+        task: task._id
+      });
+
+      await log.populate('actor', 'name email avatar');
+
+      // Emit activity to board
+      io.to(`board:${task.project}`).emit('activity-logged', { log });
+    }
+
+    // Emit real-time move event
     io.to(`board:${task.project}`).emit('task-moved', {
       taskId: task._id,
       columnId,
@@ -177,6 +200,24 @@ export const addComment = async (req, res) => {
       comment: newComment
     });
 
+    // Notify task assignees about new comment
+if (task.assignees?.length > 0) {
+  for (const assigneeId of task.assignees) {
+    if (assigneeId.toString() !== req.user._id.toString()) {
+      const notif = await Notification.create({
+        recipient: assigneeId,
+        type: 'comment',
+        message: `${req.user.name} commented on "${task.title}"`,
+        task: task._id,
+        project: task.project
+      });
+
+      // Push notification in real-time
+      io.to(`user:${assigneeId}`).emit('notification', notif);
+    }
+  }
+}
+
     res.json({ comment: newComment });
   } catch (error) {
     res.status(500).json({ message: 'Server error', error: error.message });
@@ -200,6 +241,27 @@ export const toggleChecklist = async (req, res) => {
     await task.save();
 
     res.json({ task });
+  } catch (error) {
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+};
+
+// SEARCH TASKS
+export const searchTasks = async (req, res) => {
+  try {
+    const { q } = req.query;
+    const { projectId } = req.params;
+
+    if (!q) return res.json({ tasks: [] });
+
+    const tasks = await Task.find({
+      project: projectId,
+      $text: { $search: q }
+    })
+      .populate('assignees', 'name email avatar')
+      .limit(10);
+
+    res.json({ tasks });
   } catch (error) {
     res.status(500).json({ message: 'Server error', error: error.message });
   }

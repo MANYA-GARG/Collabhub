@@ -12,6 +12,8 @@ import authRoutes from './routes/auth.js';
 import workspaceRoutes from './routes/workspace.js';
 import projectRoutes from './routes/project.js';
 import taskRoutes from './routes/task.js';
+import notificationRoutes from './routes/notification.js';
+import activityRoutes from './routes/activity.js';
 
 console.log('MONGO_URI:', process.env.MONGO_URI);
 
@@ -37,6 +39,9 @@ app.use('/api/auth', authRoutes);
 app.use('/api/workspaces', workspaceRoutes);
 app.use('/api/workspaces/:workspaceId/projects', projectRoutes);
 app.use('/api/projects/:projectId/tasks', taskRoutes);
+app.use('/api/notifications', notificationRoutes);
+app.use('/api/projects/:projectId/activity', activityRoutes);
+
 
 app.get('/', (req, res) => {
   res.json({ message: 'CollabHub API is running!' });
@@ -44,6 +49,11 @@ app.get('/', (req, res) => {
 
 io.on('connection', (socket) => {
   console.log(`User connected: ${socket.id}`);
+
+  // Join personal room for notifications
+  socket.on('join-user-room', ({ userId }) => {
+    socket.join(`user:${userId}`);
+  });
 
   socket.on('join-board', ({ projectId }) => {
     socket.join(`board:${projectId}`);
@@ -58,6 +68,7 @@ io.on('connection', (socket) => {
     console.log(`User disconnected: ${socket.id}`);
   });
 });
+
 mongoose.connect(process.env.MONGO_URI)
   .then(() => {
     console.log('MongoDB connected');
