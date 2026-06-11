@@ -68,6 +68,26 @@ export default function BoardPage() {
       toast.success('Task deleted');
     }
   };
+  const handleMarkAsDone = async (task) => {
+  // Find the "Done" column
+  const doneColumn = project?.columns?.find(
+    c => c.name.toLowerCase() === 'done'
+  );
+
+  if (!doneColumn) {
+    toast.error('No "Done" column found on this board');
+    return;
+  }
+
+  // Already in done column
+  if (task.columnId?.toString() === doneColumn._id?.toString()) {
+    toast('Task is already in Done!', { icon: '✅' });
+    return;
+  }
+
+  await moveTask(task._id, doneColumn._id.toString(), 999, projectId);
+  toast.success('Task marked as done! ✅');
+};
 
   if (isLoading) {
     return (
@@ -140,10 +160,12 @@ export default function BoardPage() {
           {activeTab === 'mytasks' && (
             <div className="w-72 flex-shrink-0 p-4 border-r border-slate-700 overflow-y-auto">
               <MyTasksSidebar
-                projectId={projectId}
-                tasks={tasks}
-                onTaskClick={(task) => setSelectedTask(task)}
-              />
+  projectId={projectId}
+  tasks={tasks}
+  columns={project?.columns}
+  onTaskClick={(task) => setSelectedTask(task)}
+  onTaskDone={handleMarkAsDone}
+/>
             </div>
           )}
 
